@@ -1,0 +1,539 @@
+# SETUP GUIDE - PHASE 2 BACKEND DEVELOPMENT
+
+## Overview
+
+PHASE 2 has been completed with complete backend structure implementation for KantinKu application. This guide covers all the created components and how to set them up.
+
+## ✅ What Has Been Created
+
+### 1. **Database Migrations** (16 tables)
+- `roles` - User roles (siswa, admin_kantin, super_admin)
+- `permissions` - Permission definitions
+- `role_permission` - Role-permission mapping
+- `canteens` - Canteen information
+- `categories` - Menu categories
+- `menus` - Menu items
+- `orders` - Customer orders
+- `order_items` - Order line items
+- `payments` - Payment records
+- `notifications` - System notifications
+- `user_balances` - Digital balance for students
+- `balance_transactions` - Balance transaction audit trail
+- `stock_history` - Stock movement tracking
+- `sales_reports` - Daily sales reports
+- `system_settings` - Configuration settings
+- Plus extended `users` table with role and canteen relations
+
+**Location:** `database/migrations/`
+
+### 2. **Data Models** (15 models with relationships)
+- `User` - Enhanced with roles, balance, orders
+- `Role` - RBAC management
+- `Permission` - Fine-grained permissions
+- `Canteen` - School canteen entity
+- `Category` - Menu categories
+- `Menu` - Menu items with stock management
+- `Order` - Student orders with state machine
+- `OrderItem` - Order line items
+- `Payment` - Payment processing
+- `Notification` - In-app notifications
+- `UserBalance` - Student digital balance
+- `BalanceTransaction` - Balance audit trail
+- `StockHistory` - Inventory tracking
+- `SalesReport` - Business analytics
+- `SystemSetting` - Application configuration
+
+**Location:** `app/Models/`
+
+Each model includes:
+- Proper type casting
+- Relationship definitions
+- Helper methods for business logic
+
+### 3. **API Controllers** (5 main controllers)
+
+#### AuthController
+```
+POST   /api/auth/register           - Register new user
+POST   /api/auth/login               - Authenticate user
+POST   /api/auth/logout              - Logout user
+POST   /api/auth/refresh             - Refresh JWT token
+GET    /api/auth/me                  - Get current user info
+```
+
+#### MenuController
+```
+GET    /api/menus                    - List all available menus
+GET    /api/menus/{id}               - Get menu detail
+GET    /api/categories               - List categories
+POST   /api/menus                    - Create menu (Admin)
+PUT    /api/menus/{id}               - Update menu (Admin)
+DELETE /api/menus/{id}               - Delete menu (Admin)
+```
+
+#### OrderController
+```
+GET    /api/orders                   - Get user's orders
+GET    /api/orders/{id}              - Get order detail
+POST   /api/orders                   - Create new order
+POST   /api/orders/{id}/cancel       - Cancel order
+GET    /api/admin/orders             - Get all orders (Admin)
+PUT    /api/admin/orders/{id}/status - Update order status (Admin)
+```
+
+#### PaymentController
+```
+GET    /api/payments                 - Get payment history
+GET    /api/payments/{id}            - Get payment detail
+POST   /api/payments/balance         - Pay with digital balance
+POST   /api/payments/qris            - Generate QRIS payment
+POST   /api/payments/{id}/confirm-qris - Confirm QRIS payment
+POST   /api/payments/cash            - Register cash payment
+```
+
+**Location:** `app/Http/Controllers/Api/`
+
+### 4. **Middleware** (2 custom middleware)
+
+#### CheckRole
+- Validates user has required role
+- Used like: `Route::middleware('role:siswa,admin_kantin')`
+
+#### CheckPermission
+- Validates user has specific permission
+- Used like: `Route::middleware('permission:create_menu')`
+
+**Location:** `app/Http/Middleware/`
+
+### 5. **Database Seeder**
+
+`RolePermissionSeeder` - Seeds:
+- 3 roles: siswa, admin_kantin, super_admin
+- 20+ permissions for each role
+- Proper role-permission associations
+
+**Location:** `database/seeders/RolePermissionSeeder.php`
+
+### 6. **Configuration Files**
+
+#### auth.php
+- Added `api` guard with JWT driver
+
+#### jwt.php
+- JWT configuration (secret, TTL, algorithms)
+- Token refresh settings
+- Blacklist configuration
+
+#### .env.example
+- MySQL database configuration
+- JWT environment variables
+
+#### bootstrap/app.php
+- Registered API routes
+- Registered custom middleware
+
+#### routes/api.php
+- All API endpoints defined
+- Route groups for authentication
+- Role-based route protection
+
+**Location:** `config/`, `routes/`, `.env.example`
+
+## 🚀 Installation & Setup Steps
+
+### Step 1: Install Dependencies
+
+```bash
+cd c:\laragon\www\kantinfood
+
+# Install PHP dependencies (including JWT)
+composer install
+
+# Generate APP_KEY
+php artisan key:generate
+
+# Generate JWT_SECRET
+php artisan jwt:secret
+```
+
+### Step 2: Configure Database
+
+Edit `.env` file or `.env.example`:
+```env
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=kantinfood
+DB_USERNAME=root
+DB_PASSWORD=
+
+# JWT Configuration (auto-generated by artisan jwt:secret)
+JWT_SECRET=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+JWT_ALGORITHM=HS256
+JWT_TTL=60
+JWT_REFRESH_TTL=20160
+```
+
+### Step 3: Run Migrations
+
+```bash
+# Create all tables
+php artisan migrate
+
+# Seed initial data (roles and permissions)
+php artisan db:seed --class=RolePermissionSeeder
+```
+
+### Step 4: Start Development Server
+
+```bash
+# Start Laravel development server
+php artisan serve
+
+# Server will run at http://localhost:8000
+```
+
+### Step 5: Test API Endpoints
+
+Use Postman or similar API testing tool:
+
+#### 1. Register User
+```
+POST http://localhost:8000/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "John Doe",
+  "email": "john@example.com",
+  "password": "password123",
+  "password_confirmation": "password123",
+  "role": "siswa",
+  "nisn": "12345678"
+}
+```
+
+#### 2. Login
+```
+POST http://localhost:8000/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "john@example.com",
+  "password": "password123"
+}
+```
+
+Response will include JWT token:
+```json
+{
+  "success": true,
+  "message": "User login successful",
+  "data": {
+    "user": {...},
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "token_type": "bearer",
+    "expires_in": 3600
+  }
+}
+```
+
+#### 3. Get Menus (Authenticated)
+```
+GET http://localhost:8000/api/menus
+Authorization: Bearer {token_from_login}
+```
+
+## 📋 Database Schema Summary
+
+### Key Tables & Relationships
+
+```
+users (1) ──── (M) orders
+users (1) ──── (1) user_balances
+users (1) ──── (M) balance_transactions
+users (1) ──── (M) notifications
+users (1) ──── (M) payments
+users (M) ──── (1) roles
+users (M) ──---- (1) canteens
+
+roles (M) ──── (M) permissions (pivot: role_permission)
+
+canteens (1) ──── (M) categories
+canteens (1) ──── (M) menus
+canteens (1) ──── (M) orders
+canteens (1) ──── (M) sales_reports
+
+categories (1) ──── (M) menus
+
+menus (1) ──---- (M) order_items
+menus (1) ──---- (M) stock_history
+
+orders (1) ──---- (M) order_items
+orders (1) ──---- (1) payments
+
+order_items (M) ──---- (1) menus
+
+payments (M) ──---- (1) orders
+```
+
+## 🔐 Authentication (JWT)
+
+### How JWT Works in KantinKu
+
+1. **User Registers/Logins**
+   - Server generates JWT token
+   - Token contains user ID, role, and other claims
+
+2. **Token Format**
+   ```
+   Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjEsImV4cCI6MTcwMzAx.TJVA95K6cM89lF7Qwstw0w
+   ```
+
+3. **Authenticated Requests**
+   - Include token in Authorization header
+   - Middleware validates token signature
+   - Token must not be expired
+
+4. **Token Refresh**
+   - Call `/api/auth/refresh` to get new token
+   - Old token becomes invalid
+
+### Configuration in code:
+
+`config/auth.php`:
+```php
+'guards' => [
+    'api' => [
+        'driver' => 'jwt',
+        'provider' => 'users',
+    ],
+],
+```
+
+Routes using JWT:
+```php
+Route::middleware('auth:api')->group(function () {
+    // Protected routes
+    Route::get('/menus', [MenuController::class, 'index']);
+});
+```
+
+## 👥 Role-Based Access Control
+
+### Roles Hierarchy
+
+```
+┌─────────────┐
+│ Super Admin │ (Full access to everything)
+└──────┬──────┘
+       │
+       ├─── Manage Users
+       ├─── Manage Admin Kantin
+       ├─── View Global Reports
+       └─── System Settings
+       
+┌──────────────────┐
+│ Admin Kantin     │ (Manage own canteen)
+└────────┬─────────┘
+         │
+         ├─── CRUD Menu
+         ├─── Manage Stock
+         ├─── Process Orders
+         ├─── View Sales Report
+         └─── Update Order Status
+
+┌────────────┐
+│ Siswa      │ (Student/Customer)
+└─────┬──────┘
+      │
+      ├─── View Menu
+      ├─── Create Order
+      ├─── Pay Order
+      ├─── View Own Orders
+      └─── Manage Balance
+```
+
+### Permission Check Example
+
+```php
+// In middleware/routes
+Route::post('/menus', [MenuController::class, 'store'])
+    ->middleware('role:admin_kantin,super_admin');
+
+// In controller
+if (!$user->hasPermission('create_menu')) {
+    return $this->sendError('Unauthorized', [], 403);
+}
+```
+
+## 📊 API Response Format
+
+### Success Response
+```json
+{
+  "success": true,
+  "message": "Operation successful",
+  "data": { /* response data */ }
+}
+```
+
+### Error Response
+```json
+{
+  "success": false,
+  "message": "Error description",
+  "errors": { /* validation errors */ }
+}
+```
+
+### Pagination Response
+```json
+{
+  "success": true,
+  "message": "Items retrieved",
+  "data": {
+    "data": [ /* items */ ],
+    "current_page": 1,
+    "total": 50,
+    "per_page": 15,
+    "last_page": 4
+  }
+}
+```
+
+## 🎯 Next Steps (PHASE 3 & Beyond)
+
+### Phase 2 Complete Checklist
+- ✅ Database migrations created
+- ✅ Models with relationships
+- ✅ API controllers (Auth, Menu, Order, Payment)
+- ✅ Middleware (Role & Permission)
+- ✅ Routes with authentication
+- ✅ Database seeders
+- ✅ Configuration files
+
+### Phase 3: Add Frontend & Additional Features
+- [ ] Balance Management Endpoints
+- [ ] Notification Endpoints  
+- [ ] Admin Dashboard Endpoints
+- [ ] Sales Report Generation
+- [ ] Flutter Mobile App Integration
+- [ ] Real-time Updates (WebSocket)
+- [ ] Image Upload Functionality
+- [ ] Detailed Error Handling
+
+### Phase 4: Testing & Optimization
+- [ ] Unit Tests
+- [ ] API Integration Tests
+- [ ] Performance Optimization
+- [ ] API Documentation (Swagger/OpenAPI)
+
+## 📁 Project Structure
+
+```
+kantinfood/
+├── app/
+│   ├── Http/
+│   │   ├── Controllers/
+│   │   │   └── Api/
+│   │   │       ├── AuthController.php
+│   │   │       ├── MenuController.php
+│   │   │       ├── OrderController.php
+│   │   │       ├── PaymentController.php
+│   │   │       └── BaseController.php
+│   │   └── Middleware/
+│   │       ├── CheckRole.php
+│   │       └── CheckPermission.php
+│   └── Models/
+│       ├── User.php
+│       ├── Role.php
+│       ├── Permission.php
+│       ├── Canteen.php
+│       ├── Category.php
+│       ├── Menu.php
+│       ├── Order.php
+│       ├── OrderItem.php
+│       ├── Payment.php
+│       ├── Notification.php
+│       ├── UserBalance.php
+│       ├── BalanceTransaction.php
+│       ├── StockHistory.php
+│       ├── SalesReport.php
+│       └── SystemSetting.php
+├── config/
+│   ├── auth.php
+│   ├── jwt.php
+│   └── ...
+├── database/
+│   ├── migrations/
+│   │   ├── 2024_01_01_000001_create_roles_table.php
+│   │   ├── 2024_01_01_000002_create_canteens_table.php
+│   │   ├── ... (16 migrations total)
+│   └── seeders/
+│       └── RolePermissionSeeder.php
+└── routes/
+    ├── api.php
+    ├── web.php
+    └── ...
+```
+
+## ⚠️ Important Notes
+
+1. **JWT Secret Generation**
+   - Run `php artisan jwt:secret` after installation
+   - Adds JWT_SECRET to .env automatically
+
+2. **Database Configuration**
+   - Update DB_* in .env with your MySQL credentials
+   - Create database: `CREATE DATABASE kantinfood;`
+
+3. **CORS Configuration** (if needed for frontend)
+   - Configure in `.env` or create CORS middleware
+
+4. **File Uploads**
+   - Menu images: needs storage configuration
+   - Configure in `config/filesystems.php`
+
+5. **Token Expiry**
+   - JWT_TTL=60 (60 minutes)
+   - JWT_REFRESH_TTL=20160 (14 days refresh window)
+
+## 🐛 Troubleshooting
+
+### JWT Token Errors
+```
+"message": "Token has expired"
+// Solution: Call /api/auth/refresh to get new token
+```
+
+### Unauthorized Access
+```
+"message": "Unauthorized - Please login first"
+// Solution: Include Authorization header with valid token
+```
+
+### Validation Errors
+```
+"errors": { "email": ["The email field is required."] }
+// Solution: Review validation rules in controller
+```
+
+### Database Errors
+```
+"SQLSTATE[HY000] [1044] Access denied for user 'root'@'localhost'"
+// Solution: Check DB_USERNAME, DB_PASSWORD, and create database
+```
+
+## 📞 Support & Documents
+
+Refer to documentation files:
+- **[ARCHITECTURE.md](ARCHITECTURE.md)** - System design
+- **[DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)** - Database details
+- **[FEATURES_DOCUMENTATION.md](FEATURES_DOCUMENTATION.md)** - Features & APIs
+- **[IMPLEMENTATION_GUIDE.md](IMPLEMENTATION_GUIDE.md)** - Code patterns
+- **[PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md)** - Project roadmap
+
+---
+
+**Phase 2 Status**: ✅ COMPLETE - Ready for Phase 3 Frontend Development
+**Last Updated**: 2024
